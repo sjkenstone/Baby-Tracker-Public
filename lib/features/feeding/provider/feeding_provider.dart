@@ -69,7 +69,7 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
     final currentState = state;
     if (currentState is FeedingTimerStateFeeding) {
       final endTime = DateTime.now();
-      final record = FeedRecord.create(
+      final record = FeedRecord.createManual(
         startTime: currentState.startTime,
         endTime: endTime,
       );

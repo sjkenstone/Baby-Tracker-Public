@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../model/feed_record.dart';
 import '../provider/feeding_provider.dart';
 import '../widget/timeline_widget.dart';
 
@@ -28,7 +29,7 @@ class FeedingScreen extends ConsumerWidget {
               const SizedBox(height: 32),
               _buildMainButton(context, timerState, ref),
               const SizedBox(height: 32),
-              _buildTimelineHeader(),
+              _buildTimelineHeader(context, ref),
               const SizedBox(height: 12),
               Expanded(
                 child: feedRecords.when(
@@ -257,7 +258,7 @@ class FeedingScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildTimelineHeader() {
+  Widget _buildTimelineHeader(BuildContext context, WidgetRef ref) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -269,14 +270,346 @@ class FeedingScreen extends ConsumerWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
-        Text(
-          '时间线',
-          style: TextStyle(
-            color: Colors.white54,
-            fontSize: 14,
-          ),
+        Row(
+          children: [
+            Text(
+              '时间线',
+              style: TextStyle(
+                color: Colors.white54,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(width: 12),
+            GestureDetector(
+              onTap: () {
+                _showManualAddBottomSheet(context, ref);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.blue[800],
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.add,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '补录',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  void _showManualAddBottomSheet(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.grey[900],
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
+      isScrollControlled: true,
+      builder: (context) {
+        return _ManualAddBottomSheet(ref: ref);
+      },
+    );
+  }
+}
+
+class _ManualAddBottomSheet extends ConsumerStatefulWidget {
+  final WidgetRef ref;
+
+  const _ManualAddBottomSheet({required this.ref});
+
+  @override
+  ConsumerState<_ManualAddBottomSheet> createState() => _ManualAddBottomSheetState();
+}
+
+class _ManualAddBottomSheetState extends ConsumerState<_ManualAddBottomSheet> {
+  DateTime _selectedTime = DateTime.now();
+  int _selectedDuration = 10; // 默认10分钟
+  bool _isSaving = false;
+  final List<int> _durationOptions = [5, 10, 15, 20, 30];
+
+  Future<void> _selectTime() async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_selectedTime),
+      builder: (BuildContext context, Widget? child) {
+        return Theme(
+          data: ThemeData.dark().copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: Colors.blue,
+              onPrimary: Colors.white,
+              surface: Colors.grey,
+              onSurface: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null) {
+      setState(() {
+        _selectedTime = DateTime(
+          _selectedTime.year,
+          _selectedTime.month,
+          _selectedTime.day,
+          picked.hour,
+          picked.minute,
+        );
+      });
+    }
+  }
+
+  Future<void> _saveRecord() async {
+    // 防抖：如果正在保存，直接返回
+    if (_isSaving) return;
+    
+    // 立即设置保存状态，防止重复点击
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      // 验证时间不能是未来时间
+      final now = DateTime.now();
+      if (_selectedTime.isAfter(now)) {
+        _showError('开始时间不能是未来时间');
+        return;
+      }
+
+      // 计算结束时间
+      final endTime = _selectedTime.add(Duration(minutes: _selectedDuration));
+      
+      // 验证结束时间不能超过当前时间（对于补录记录）
+      if (endTime.isAfter(now)) {
+        _showError('喂奶结束时间不能超过当前时间');
+        return;
+      }
+
+      // 创建记录对象（手动补录使用默认侧别）
+      final record = FeedRecord.createManual(
+        startTime: _selectedTime,
+        endTime: endTime,
+      );
+
+      // 保存到数据库
+      final repository = widget.ref.read(feedingRepositoryProvider);
+      await repository.addRecord(record);
+
+      // 保存成功后关闭Bottom Sheet
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      _showError('保存失败: $error');
+    } finally {
+      // 无论成功还是失败，都重置保存状态
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red[900],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[700],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            '手动补录喂奶记录',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 24),
+          // 开始时间选择
+          GestureDetector(
+            onTap: _selectTime,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.grey[800],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '开始时间',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        DateFormat('HH:mm').format(_selectedTime),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Icon(
+                    Icons.access_time,
+                    color: Colors.blue[300],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // 持续时长选择
+          Text(
+            '持续时长',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _durationOptions.map((duration) {
+              final isSelected = _selectedDuration == duration;
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _selectedDuration = duration;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSelected ? Colors.blue[800] : Colors.grey[800],
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$duration 分钟',
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : Colors.white70,
+                      fontSize: 14,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 32),
+          // 按钮区域
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: Colors.grey[800],
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    '取消',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextButton(
+                  onPressed: _isSaving ? null : _saveRecord,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: Colors.blue[800],
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _isSaving
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          '保存',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
     );
   }
 }

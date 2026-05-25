@@ -10,11 +10,17 @@ class HiveInit {
   static Future<void> init() async {
     await Hive.initFlutter();
     
-    // 注册Duration适配器
-    Hive.registerAdapter(DurationAdapter());
-    
-    // 注册FeedRecord适配器（将由build_runner生成）
-    Hive.registerAdapter(FeedRecordAdapter());
+    if (!Hive.isAdapterRegistered(100)) {
+      Hive.registerAdapter(DurationAdapter());
+    }
+
+    if (!Hive.isAdapterRegistered(1)) {
+      Hive.registerAdapter(FeedSideAdapter());
+    }
+
+    if (!Hive.isAdapterRegistered(0)) {
+      Hive.registerAdapter(FeedRecordAdapter());
+    }
     
     // 注意：这里不打开盒子，让Repository在需要时自己打开
     // 这样可以避免在应用启动时阻塞

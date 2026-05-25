@@ -2,6 +2,13 @@ import 'package:hive/hive.dart';
 
 part 'feed_record.g.dart';
 
+@HiveType(typeId: 1)
+enum FeedSide {
+  @HiveField(0) left,
+  @HiveField(1) right,
+  @HiveField(2) both,
+}
+
 @HiveType(typeId: 0)
 class FeedRecord {
   @HiveField(0)
@@ -15,17 +22,22 @@ class FeedRecord {
   
   @HiveField(3)
   final Duration duration;
+  
+  @HiveField(4)
+  final FeedSide feedSide;
 
   FeedRecord({
     required this.id,
     required this.startTime,
     required this.endTime,
     required this.duration,
+    required this.feedSide,
   });
 
   factory FeedRecord.create({
     required DateTime startTime,
     required DateTime endTime,
+    required FeedSide feedSide,
   }) {
     final duration = endTime.difference(startTime);
     return FeedRecord(
@@ -33,6 +45,21 @@ class FeedRecord {
       startTime: startTime,
       endTime: endTime,
       duration: duration,
+      feedSide: feedSide,
+    );
+  }
+
+  factory FeedRecord.createManual({
+    required DateTime startTime,
+    required DateTime endTime,
+  }) {
+    final duration = endTime.difference(startTime);
+    return FeedRecord(
+      id: 'manual_${startTime.millisecondsSinceEpoch}_${endTime.millisecondsSinceEpoch}',
+      startTime: startTime,
+      endTime: endTime,
+      duration: duration,
+      feedSide: FeedSide.left, // 手动补录使用默认值
     );
   }
 
@@ -67,15 +94,27 @@ class FeedRecord {
       'startTime': startTime.toIso8601String(),
       'endTime': endTime.toIso8601String(),
       'duration': duration.inSeconds,
+      'feedSide': feedSide.name,
     };
   }
 
   factory FeedRecord.fromMap(Map<String, dynamic> map) {
+    FeedSide feedSide;
+    try {
+      feedSide = FeedSide.values.firstWhere(
+        (side) => side.name == map['feedSide'],
+        orElse: () => FeedSide.left,
+      );
+    } catch (e) {
+      feedSide = FeedSide.left;
+    }
+    
     return FeedRecord(
       id: map['id'],
       startTime: DateTime.parse(map['startTime']),
       endTime: DateTime.parse(map['endTime']),
       duration: Duration(seconds: map['duration']),
+      feedSide: feedSide,
     );
   }
 }
