@@ -97,10 +97,12 @@ final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
   final records = ref.watch(feedRecordsProvider).value ?? [];
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
+  final tomorrow = today.add(const Duration(days: 1));
 
   final todayRecords = records.where((record) {
-    return record.startTime.isAfter(today) || 
-           record.startTime.isAtSameMomentAs(today);
+    final start = record.startTime;
+    return (start.isAtSameMomentAs(today) || start.isAfter(today)) &&
+        start.isBefore(tomorrow);
   }).toList();
 
   final totalCount = todayRecords.length;

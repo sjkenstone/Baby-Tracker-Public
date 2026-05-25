@@ -344,63 +344,108 @@ class FeedingScreen extends ConsumerWidget {
   }
 
   Widget _buildStats(Map<String, dynamic> stats) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.grey[900],
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildStatItem(
-            '今日次数',
-            '${stats['count']}',
-            Icons.restaurant,
-          ),
-          _buildStatItem(
-            '总时长',
-            '${stats['totalDuration'].inMinutes} min',
-            Icons.timer,
-          ),
-          _buildStatItem(
-            '平均时长',
-            stats['count'] > 0
-                ? '${stats['averageDuration'].inMinutes} min'
-                : '-',
-            Icons.timeline,
-          ),
-        ],
-      ),
-    );
-  }
+    final count = stats['count'] as int? ?? 0;
+    final totalDuration = stats['totalDuration'] as Duration? ?? Duration.zero;
+    final averageDuration =
+        stats['averageDuration'] as Duration? ?? Duration.zero;
 
-  Widget _buildStatItem(String label, String value, IconData icon) {
-    return Column(
+    return Row(
       children: [
-        Icon(
-          icon,
-          color: Colors.white70,
-          size: 20,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: _buildSummaryCard(
+            label: '今日次数',
+            value: '$count 次',
+            icon: Icons.restaurant,
           ),
         ),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white54,
-            fontSize: 11,
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildSummaryCard(
+            label: '总时长',
+            value: _formatDurationShort(totalDuration),
+            icon: Icons.timer,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _buildSummaryCard(
+            label: '平均时长',
+            value: count > 0 ? _formatAverageMinutes(averageDuration) : '-',
+            icon: Icons.timeline,
           ),
         ),
       ],
     );
+  }
+
+  Widget _buildSummaryCard({
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    return Card(
+      color: Colors.grey[900],
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey[850]!, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: Colors.white70, size: 20),
+            const SizedBox(height: 10),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                height: 1.0,
+                letterSpacing: 0.2,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatDurationShort(Duration duration) {
+    if (duration.isNegative) return '0m';
+    final totalMinutes = duration.inMinutes;
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+
+    if (hours <= 0) {
+      return '${minutes}m';
+    }
+    if (minutes == 0) {
+      return '${hours}h';
+    }
+    return '${hours}h ${minutes}m';
+  }
+
+  String _formatAverageMinutes(Duration duration) {
+    if (duration.isNegative) return '0 min';
+    final minutes = duration.inMinutes;
+    if (minutes <= 0) return '<1 min';
+    return '$minutes min';
   }
 
   Widget _buildMainButton(
