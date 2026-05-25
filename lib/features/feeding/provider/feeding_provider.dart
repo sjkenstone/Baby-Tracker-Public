@@ -1,0 +1,107 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../model/feed_record.dart';
+import '../repository/feeding_repository.dart';
+
+final feedingRepositoryProvider = Provider<FeedingRepository>((ref) {
+  final repository = FeedingRepository();
+  // 异步初始化Repository，但不等待完成
+  // 这样应用可以立即启动，数据会在初始化完成后加载
+  repository.init().catchError((error) {
+    print('Repository初始化失败: $error');
+  });
+  return repository;
+});
+
+final feedRecordsProvider = StreamProvider<List<FeedRecord>>((ref) {
+  final repository = ref.watch(feedingRepositoryProvider);
+  return repository.watchAllRecords();
+});
+
+final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
+  final records = ref.watch(feedRecordsProvider).value ?? [];
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+
+  final todayRecords = records.where((record) {
+    return record.startTime.isAfter(today) || 
+           record.startTime.isAtSameMomentAs(today);
+  }).toList();
+
+  final totalCount = todayRecords.length;
+  final totalDuration = todayRecords.fold(
+    Duration.zero,
+    (sum, record) => sum + record.duration,
+  );
+
+  return {
+    'count': totalCount,
+    'totalDuration': totalDuration,
+    'averageDuration': totalCount > 0 
+      ? Duration(seconds: totalDuration.inSeconds ~/ totalCount)
+      : Duration.zero,
+  };
+});
+
+class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
+  @override
+  FeedingTimerState build() {
+    return FeedingTimerState.idle();
+  }
+
+  void startFeeding() {
+    final startTime = DateTime.now();
+    state = FeedingTimerState.feeding(startTime: startTime);
+  }
+
+  void stopFeeding() async {
+    final currentState = state;
+    if (currentState is FeedingTimerStateFeeding) {
+      final endTime = DateTime.now();
+      final record = FeedRecord.create(
+        startTime: currentState.startTime,
+        endTime: endTime,
+      );
+
+      final repository = ref.read(feedingRepositoryProvider);
+      await repository.addRecord(record);
+
+      state = FeedingTimerState.idle();
+    }
+  }
+
+  void cancelFeeding() {
+    state = FeedingTimerState.idle();
+  }
+
+  Duration get elapsedTime {
+    final currentState = state;
+    if (currentState is FeedingTimerStateFeeding) {
+      return DateTime.now().difference(currentState.startTime);
+    }
+    return Duration.zero;
+  }
+}
+
+final feedingTimerProvider = NotifierProvider<FeedingTimerNotifier, FeedingTimerState>(
+  FeedingTimerNotifier.new,
+);
+
+sealed class FeedingTimerState {
+  const FeedingTimerState();
+  
+  factory FeedingTimerState.idle() => const FeedingTimerStateIdle();
+  
+  factory FeedingTimerState.feeding({required DateTime startTime}) => 
+    FeedingTimerStateFeeding(startTime: startTime);
+}
+
+class FeedingTimerStateIdle extends FeedingTimerState {
+  const FeedingTimerStateIdle();
+}
+
+class FeedingTimerStateFeeding extends FeedingTimerState {
+  final DateTime startTime;
+
+  const FeedingTimerStateFeeding({required this.startTime});
+}

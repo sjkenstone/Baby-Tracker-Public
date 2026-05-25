@@ -1,0 +1,7 @@
+targets:
+  $default:
+    builders:
+      hive_generator|hive_generator:
+        enabled: true
+      source_gen|combining_builder:
+        enabled: true
