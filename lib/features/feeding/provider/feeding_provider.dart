@@ -19,6 +19,19 @@ final feedRecordsProvider = StreamProvider<List<FeedRecord>>((ref) {
   return repository.watchAllRecords();
 });
 
+final lastFeedRecordProvider = Provider<AsyncValue<FeedRecord?>>((ref) {
+  final asyncRecords = ref.watch(feedRecordsProvider);
+  return asyncRecords.whenData((records) {
+    if (records.isEmpty) return null;
+
+    return records.reduce((a, b) {
+      final aTime = a.endTime;
+      final bTime = b.endTime;
+      return aTime.isAfter(bTime) ? a : b;
+    });
+  });
+});
+
 final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
   final records = ref.watch(feedRecordsProvider).value ?? [];
   final now = DateTime.now();

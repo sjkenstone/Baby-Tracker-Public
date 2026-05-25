@@ -14,6 +14,7 @@ class FeedingScreen extends ConsumerWidget {
     final timerState = ref.watch(feedingTimerProvider);
     final todayStats = ref.watch(todayStatsProvider);
     final feedRecords = ref.watch(feedRecordsProvider);
+    final lastRecord = ref.watch(lastFeedRecordProvider);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -26,7 +27,9 @@ class FeedingScreen extends ConsumerWidget {
               _buildHeader(context),
               const SizedBox(height: 24),
               _buildStats(todayStats),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
+              _buildLastFeedingCard(lastRecord),
+              const SizedBox(height: 24),
               _buildMainButton(context, timerState, ref),
               const SizedBox(height: 32),
               _buildTimelineHeader(context, ref),
@@ -53,6 +56,182 @@ class FeedingScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildLastFeedingCard(AsyncValue<FeedRecord?> lastRecord) {
+    return lastRecord.when(
+      data: (record) {
+        if (record == null) {
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.grey[900],
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.history,
+                  color: Colors.white70,
+                  size: 22,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '暂无喂奶记录',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final timeText = DateFormat('h:mm a').format(record.startTime);
+        final minutes = record.duration.inMinutes;
+        final durationText = minutes > 0 ? '$minutes 分钟' : '<1 分钟';
+        final diff = DateTime.now().difference(record.endTime);
+        final timeAgoText = _formatTimeAgo(diff);
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.grey[900],
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.history,
+                    color: Colors.white70,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '上次喂奶',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                timeText,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.3,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text(
+                    '持续 $durationText',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '· 距离现在 $timeAgoText',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey[900],
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white70,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              '上次喂奶加载中…',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+      error: (error, stack) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey[900],
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: Colors.red[300],
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              '上次喂奶加载失败',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatTimeAgo(Duration diff) {
+    if (diff.isNegative) return '刚刚';
+
+    final totalMinutes = diff.inMinutes;
+    if (totalMinutes < 1) return '刚刚';
+    if (totalMinutes < 60) return '${totalMinutes}分钟前';
+
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours < 24) {
+      return minutes == 0 ? '${hours}小时前' : '${hours}小时${minutes}分钟前';
+    }
+
+    final days = hours ~/ 24;
+    final remHours = hours % 24;
+    if (remHours == 0 && minutes == 0) return '${days}天前';
+    if (minutes == 0) return '${days}天${remHours}小时前';
+    return '${days}天${remHours}小时${minutes}分钟前';
   }
 
   Widget _buildHeader(BuildContext context) {
