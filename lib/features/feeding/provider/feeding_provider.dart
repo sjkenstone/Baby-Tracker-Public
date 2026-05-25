@@ -32,6 +32,67 @@ final lastFeedRecordProvider = Provider<AsyncValue<FeedRecord?>>((ref) {
   });
 });
 
+final reminderNowProvider = StreamProvider<DateTime>((ref) async* {
+  yield DateTime.now();
+  yield* Stream<DateTime>.periodic(
+    const Duration(minutes: 1),
+    (_) => DateTime.now(),
+  );
+});
+
+final feedingReminderProvider = Provider<FeedingReminderState>((ref) {
+  final lastRecord = ref.watch(lastFeedRecordProvider).value;
+
+  if (lastRecord == null) {
+    return FeedingReminderState.noRecords();
+  }
+
+  final now = ref.watch(reminderNowProvider).value ?? DateTime.now();
+  final timeSinceLastFeeding = now.difference(lastRecord.endTime);
+
+  if (timeSinceLastFeeding.isNegative) {
+    return FeedingReminderState.normal();
+  }
+
+  if (timeSinceLastFeeding < const Duration(hours: 3)) {
+    return FeedingReminderState.normal();
+  }
+
+  if (timeSinceLastFeeding < const Duration(hours: 4)) {
+    return FeedingReminderState.warning();
+  }
+
+  return FeedingReminderState.alert();
+});
+
+sealed class FeedingReminderState {
+  const FeedingReminderState();
+  
+  factory FeedingReminderState.noRecords() => const FeedingReminderStateNoRecords();
+  
+  factory FeedingReminderState.normal() => const FeedingReminderStateNormal();
+  
+  factory FeedingReminderState.warning() => const FeedingReminderStateWarning();
+  
+  factory FeedingReminderState.alert() => const FeedingReminderStateAlert();
+}
+
+class FeedingReminderStateNoRecords extends FeedingReminderState {
+  const FeedingReminderStateNoRecords();
+}
+
+class FeedingReminderStateNormal extends FeedingReminderState {
+  const FeedingReminderStateNormal();
+}
+
+class FeedingReminderStateWarning extends FeedingReminderState {
+  const FeedingReminderStateWarning();
+}
+
+class FeedingReminderStateAlert extends FeedingReminderState {
+  const FeedingReminderStateAlert();
+}
+
 final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
   final records = ref.watch(feedRecordsProvider).value ?? [];
   final now = DateTime.now();

@@ -25,7 +25,7 @@ class FeedingScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(context),
-              const SizedBox(height: 24),
+              _buildReminderBanner(),
               _buildStats(todayStats),
               const SizedBox(height: 16),
               _buildLastFeedingCard(lastRecord),
@@ -53,6 +53,80 @@ class FeedingScreen extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildReminderBanner() {
+    return Consumer(
+      builder: (context, ref, child) {
+        final reminderState = ref.watch(feedingReminderProvider);
+
+        if (reminderState is FeedingReminderStateWarning) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 16),
+            child: _buildReminderCard(
+              context: context,
+              message: '距离上次喂奶已超过 3 小时',
+              icon: Icons.access_time,
+              accentColor: Colors.amber[300]!,
+            ),
+          );
+        }
+
+        if (reminderState is FeedingReminderStateAlert) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 16),
+            child: _buildReminderCard(
+              context: context,
+              message: '建议喂奶',
+              icon: Icons.notifications_active_outlined,
+              accentColor: Colors.red[300]!,
+            ),
+          );
+        }
+
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  Widget _buildReminderCard({
+    required BuildContext context,
+    required String message,
+    required IconData icon,
+    required Color accentColor,
+  }) {
+    final background = Colors.grey[900]!;
+    final borderColor = accentColor.withOpacity(0.28);
+    final iconColor = accentColor.withOpacity(0.9);
+
+    return Card(
+      color: background,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: borderColor, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: iconColor, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
