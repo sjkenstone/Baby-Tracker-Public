@@ -120,6 +120,49 @@ final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
   };
 });
 
+class DailyFeedingStat {
+  final DateTime day;
+  final int count;
+  final Duration totalDuration;
+
+  const DailyFeedingStat({
+    required this.day,
+    required this.count,
+    required this.totalDuration,
+  });
+}
+
+final sevenDayStatsProvider = Provider<List<DailyFeedingStat>>((ref) {
+  final records = ref.watch(feedRecordsProvider).value ?? [];
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+
+  final days = List<DateTime>.generate(
+    7,
+    (index) => today.subtract(Duration(days: 6 - index)),
+  );
+
+  return days.map((day) {
+    final nextDay = day.add(const Duration(days: 1));
+    final dayRecords = records.where((record) {
+      final start = record.startTime;
+      return (start.isAtSameMomentAs(day) || start.isAfter(day)) &&
+          start.isBefore(nextDay);
+    }).toList();
+
+    final totalDuration = dayRecords.fold(
+      Duration.zero,
+      (sum, record) => sum + record.duration,
+    );
+
+    return DailyFeedingStat(
+      day: day,
+      count: dayRecords.length,
+      totalDuration: totalDuration,
+    );
+  }).toList(growable: false);
+});
+
 class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
   Timer? _timer;
   Duration _elapsedTime = Duration.zero;

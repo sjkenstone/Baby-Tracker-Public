@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,36 +7,163 @@ import '../model/feed_record.dart';
 import '../provider/feeding_provider.dart';
 import '../widget/timeline_widget.dart';
 
-class FeedingScreen extends ConsumerWidget {
+class FeedingScreen extends ConsumerStatefulWidget {
   const FeedingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final timerState = ref.watch(feedingTimerProvider);
-    final todayStats = ref.watch(todayStatsProvider);
-    final feedRecords = ref.watch(feedRecordsProvider);
-    final lastRecord = ref.watch(lastFeedRecordProvider);
+  ConsumerState<FeedingScreen> createState() => _FeedingScreenState();
+}
 
+class _FeedingScreenState extends ConsumerState<FeedingScreen> {
+  int _currentIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(context),
-              _buildReminderBanner(),
-              _buildStats(todayStats),
-              const SizedBox(height: 16),
-              _buildLastFeedingCard(lastRecord),
-              const SizedBox(height: 24),
-              _buildMainButton(context, timerState, ref),
-              const SizedBox(height: 32),
-              _buildTimelineHeader(context, ref),
-              const SizedBox(height: 12),
-              Expanded(
-                child: feedRecords.when(
+        bottom: false,
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            _buildDashboardTab(),
+            _buildFeedTab(isActive: _currentIndex == 1),
+            _buildHistoryTab(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.black,
+        indicatorColor: Colors.grey[850],
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: '概览',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.timer_outlined),
+            selectedIcon: Icon(Icons.timer),
+            label: '喂奶',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: '历史',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDashboardTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader(context),
+          _buildReminderBanner(),
+          Consumer(
+            builder: (context, ref, child) {
+              final todayStats = ref.watch(todayStatsProvider);
+              return _buildStats(todayStats);
+            },
+          ),
+          const SizedBox(height: 16),
+          Consumer(
+            builder: (context, ref, child) {
+              final stats = ref.watch(sevenDayStatsProvider);
+              return _buildSevenDayTrendCard(stats);
+            },
+          ),
+          const SizedBox(height: 16),
+          Consumer(
+            builder: (context, ref, child) {
+              final lastRecord = ref.watch(lastFeedRecordProvider);
+              return _buildLastFeedingCard(lastRecord);
+            },
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeedTab({required bool isActive}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildTabHeader(
+            title: '喂奶',
+            trailing: GestureDetector(
+              onTap: () {
+                _showManualAddBottomSheet(context, ref);
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.blue[800],
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.add,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      '补录',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          if (isActive)
+            Consumer(
+              builder: (context, ref, child) {
+                final timerState = ref.watch(feedingTimerProvider);
+                return _buildMainButton(context, timerState, ref);
+              },
+            ),
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryTab() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildTabHeader(title: '历史'),
+          const SizedBox(height: 12),
+          Expanded(
+            child: Consumer(
+              builder: (context, ref, child) {
+                final feedRecords = ref.watch(feedRecordsProvider);
+                return feedRecords.when(
                   data: (records) => TimelineWidget(records: records),
                   loading: () => const Center(
                     child: CircularProgressIndicator(color: Colors.white),
@@ -49,12 +177,29 @@ class FeedingScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                ),
-              ),
-            ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabHeader({required String title, Widget? trailing}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
           ),
         ),
-      ),
+        if (trailing != null) trailing,
+      ],
     );
   }
 
@@ -446,6 +591,138 @@ class FeedingScreen extends ConsumerWidget {
     final minutes = duration.inMinutes;
     if (minutes <= 0) return '<1 min';
     return '$minutes min';
+  }
+
+  Widget _buildSevenDayTrendCard(List<DailyFeedingStat> stats) {
+    final maxCount = stats.fold<int>(0, (maxValue, item) {
+      return item.count > maxValue ? item.count : maxValue;
+    });
+    final maxY = (maxCount <= 0 ? 3 : (maxCount + 1)).toDouble();
+    final interval = maxY <= 6 ? 1.0 : 2.0;
+
+    final groups = List<BarChartGroupData>.generate(stats.length, (index) {
+      final item = stats[index];
+      return BarChartGroupData(
+        x: index,
+        barRods: [
+          BarChartRodData(
+            toY: item.count.toDouble(),
+            width: 14,
+            borderRadius: BorderRadius.circular(6),
+            color: Colors.blue[300],
+          ),
+        ],
+      );
+    });
+
+    return Card(
+      color: Colors.grey[900],
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey[850]!, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '近 7 天趋势',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '每日喂奶次数',
+              style: TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 180,
+              child: BarChart(
+                BarChartData(
+                  maxY: maxY,
+                  barGroups: groups,
+                  alignment: BarChartAlignment.spaceAround,
+                  barTouchData: BarTouchData(enabled: false),
+                  gridData: FlGridData(show: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 26,
+                        interval: interval,
+                        getTitlesWidget: (value, meta) {
+                          if (value % interval != 0) return const SizedBox.shrink();
+                          return Text(
+                            value.toInt().toString(),
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 28,
+                        getTitlesWidget: (value, meta) {
+                          final index = value.toInt();
+                          if (index < 0 || index >= stats.length) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              DateFormat('E').format(stats[index].day),
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                swapAnimationDuration: Duration.zero,
+              ),
+            ),
+            if (maxCount <= 0) ...[
+              const SizedBox(height: 10),
+              const Text(
+                '近 7 天暂无喂奶记录',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildMainButton(
