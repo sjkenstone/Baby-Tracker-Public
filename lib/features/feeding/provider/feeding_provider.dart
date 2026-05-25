@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../model/feed_record.dart';
@@ -44,6 +45,9 @@ final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
 });
 
 class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
+  Timer? _timer;
+  Duration _elapsedTime = Duration.zero;
+
   @override
   FeedingTimerState build() {
     return FeedingTimerState.idle();
@@ -52,6 +56,13 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
   void startFeeding() {
     final startTime = DateTime.now();
     state = FeedingTimerState.feeding(startTime: startTime);
+    _elapsedTime = Duration.zero;
+    
+    // 启动计时器，每秒更新一次
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _updateElapsedTime();
+    });
   }
 
   void stopFeeding() async {
@@ -66,20 +77,40 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
       final repository = ref.read(feedingRepositoryProvider);
       await repository.addRecord(record);
 
+      _timer?.cancel();
+      _timer = null;
       state = FeedingTimerState.idle();
     }
   }
 
   void cancelFeeding() {
+    _timer?.cancel();
+    _timer = null;
     state = FeedingTimerState.idle();
   }
 
   Duration get elapsedTime {
+    return _elapsedTime;
+  }
+
+  String get formattedElapsedTime {
+    final minutes = _elapsedTime.inMinutes;
+    final seconds = _elapsedTime.inSeconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  void _updateElapsedTime() {
     final currentState = state;
     if (currentState is FeedingTimerStateFeeding) {
-      return DateTime.now().difference(currentState.startTime);
+      _elapsedTime = DateTime.now().difference(currentState.startTime);
+      // 通知监听器更新
+      ref.notifyListeners();
     }
-    return Duration.zero;
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
   }
 }
 

@@ -154,81 +154,106 @@ class FeedingScreen extends ConsumerWidget {
     FeedingTimerState timerState,
     WidgetRef ref,
   ) {
-    return Center(
-      child: GestureDetector(
-        onTap: () {
-          if (timerState is FeedingTimerStateIdle) {
-            ref.read(feedingTimerProvider.notifier).startFeeding();
-          } else if (timerState is FeedingTimerStateFeeding) {
-            ref.read(feedingTimerProvider.notifier).stopFeeding();
-          }
-        },
-        child: Container(
-          width: MediaQuery.of(context).size.width * 0.8,
-          height: 140,
-          decoration: BoxDecoration(
-            color: timerState is FeedingTimerStateFeeding
-                ? Colors.red[900]
-                : Colors.blue[900],
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: (timerState is FeedingTimerStateFeeding
-                        ? Colors.red
-                        : Colors.blue)
-                    .withOpacity(0.3),
-                blurRadius: 20,
-                spreadRadius: 2,
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  timerState is FeedingTimerStateFeeding
-                      ? Icons.stop_circle
-                      : Icons.play_circle_fill,
-                  color: Colors.white,
-                  size: 36,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  timerState is FeedingTimerStateFeeding
-                      ? '结束喂奶'
-                      : '开始喂奶',
+    return Column(
+      children: [
+        // 计时器显示区域（仅在喂奶进行中时显示）
+        if (timerState is FeedingTimerStateFeeding) ...[
+          Consumer(
+            builder: (context, ref, child) {
+              final formattedTime = ref.watch(feedingTimerProvider.notifier).formattedElapsedTime;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  formattedTime,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 48,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
                   ),
-                  textAlign: TextAlign.center,
                 ),
-                if (timerState is FeedingTimerStateFeeding) ...[
-                  const SizedBox(height: 4),
-                  Consumer(
-                    builder: (context, ref, child) {
-                      final elapsed = ref.watch(feedingTimerProvider.notifier).elapsedTime;
-                      final minutes = elapsed.inMinutes;
-                      final seconds = elapsed.inSeconds % 60;
-                      return Text(
-                        '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                        ),
-                      );
-                    },
+              );
+            },
+          ),
+        ],
+        // 主按钮
+        Center(
+          child: GestureDetector(
+            onTap: () {
+              if (timerState is FeedingTimerStateIdle) {
+                ref.read(feedingTimerProvider.notifier).startFeeding();
+              } else if (timerState is FeedingTimerStateFeeding) {
+                ref.read(feedingTimerProvider.notifier).stopFeeding();
+              }
+            },
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.8,
+              height: 140,
+              decoration: BoxDecoration(
+                color: timerState is FeedingTimerStateFeeding
+                    ? Colors.red[900]
+                    : Colors.blue[900],
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: (timerState is FeedingTimerStateFeeding
+                            ? Colors.red
+                            : Colors.blue)
+                        .withOpacity(0.3),
+                    blurRadius: 20,
+                    spreadRadius: 2,
                   ),
                 ],
-              ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      timerState is FeedingTimerStateFeeding
+                          ? Icons.stop_circle
+                          : Icons.play_circle_fill,
+                      color: Colors.white,
+                      size: 36,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      timerState is FeedingTimerStateFeeding
+                          ? '结束喂奶'
+                          : '开始喂奶',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (timerState is FeedingTimerStateFeeding) ...[
+                      const SizedBox(height: 4),
+                      Consumer(
+                        builder: (context, ref, child) {
+                          final elapsed = ref.watch(feedingTimerProvider.notifier).elapsedTime;
+                          final minutes = elapsed.inMinutes;
+                          final seconds = elapsed.inSeconds % 60;
+                          return Text(
+                            '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
