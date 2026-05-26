@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../model/feed_record.dart';
 import '../provider/feeding_provider.dart';
@@ -45,19 +46,91 @@ class TimelineWidget extends ConsumerWidget {
       );
     }
 
+    final sortedRecords = [...records]
+      ..sort((a, b) => b.startTime.compareTo(a.startTime));
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final grouped = <DateTime, List<FeedRecord>>{};
+    for (final record in sortedRecords) {
+      final dayKey = DateTime(
+        record.startTime.year,
+        record.startTime.month,
+        record.startTime.day,
+      );
+      (grouped[dayKey] ??= <FeedRecord>[]).add(record);
+    }
+
+    final dayKeys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+
+    final items = <_TimelineListItem>[];
+    var runningIndex = 0;
+    for (final dayKey in dayKeys) {
+      items.add(_TimelineListItemHeader(dayKey));
+      final dayRecords = grouped[dayKey]!;
+      for (final record in dayRecords) {
+        runningIndex += 1;
+        items.add(_TimelineListItemRecord(record: record, displayIndex: runningIndex));
+      }
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 20),
-      itemCount: records.length,
+      itemCount: items.length,
       itemBuilder: (context, index) {
-        final record = records[index];
-        return _buildTimelineItem(context, ref, record, index);
+        final item = items[index];
+        if (item is _TimelineListItemHeader) {
+          return _buildSectionHeader(today: today, dayKey: item.dayKey);
+        }
+        final recordItem = item as _TimelineListItemRecord;
+        return _buildTimelineItem(
+          context,
+          ref,
+          recordItem.record,
+          recordItem.displayIndex,
+          today,
+        );
       },
     );
   }
 
-  Widget _buildTimelineItem(BuildContext context, WidgetRef ref, FeedRecord record, int index) {
+  Widget _buildSectionHeader({required DateTime today, required DateTime dayKey}) {
+    final title = _formatSectionTitle(today: today, dayKey: dayKey);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 10),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              height: 1,
+              color: Colors.grey[850],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimelineItem(
+    BuildContext context,
+    WidgetRef ref,
+    FeedRecord record,
+    int displayIndex,
+    DateTime today,
+  ) {
     final typeLabel = _formatFeedingTypeLabel(record.feedingType);
     final notesText = record.notes?.trim().isEmpty ?? true ? null : record.notes!.trim();
+    final dateLine = _formatCardDateLine(today: today, time: record.startTime);
 
     return GestureDetector(
       onLongPress: () {
@@ -76,12 +149,21 @@ class TimelineWidget extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            _buildIndexIndicator(index),
+            _buildIndexIndicator(displayIndex),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(
+                    dateLine,
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -156,7 +238,7 @@ class TimelineWidget extends ConsumerWidget {
       ),
       child: Center(
         child: Text(
-          '${index + 1}',
+          '$index',
           style: TextStyle(
             color: Colors.white,
             fontSize: 16,
@@ -215,6 +297,26 @@ class TimelineWidget extends ConsumerWidget {
     } else {
       return '${difference.inDays ~/ 7}周前';
     }
+  }
+
+  String _formatSectionTitle({required DateTime today, required DateTime dayKey}) {
+    final yesterday = today.subtract(const Duration(days: 1));
+    if (_isSameDay(dayKey, today)) return 'Today';
+    if (_isSameDay(dayKey, yesterday)) return 'Yesterday';
+    return DateFormat('MMM d').format(dayKey);
+  }
+
+  String _formatCardDateLine({required DateTime today, required DateTime time}) {
+    final dayKey = DateTime(time.year, time.month, time.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final timeText = DateFormat('h:mm a').format(time);
+    if (_isSameDay(dayKey, today)) return 'Today · $timeText';
+    if (_isSameDay(dayKey, yesterday)) return 'Yesterday · $timeText';
+    return '${DateFormat('MMM d, yyyy').format(time)} · $timeText';
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
   String? _formatFeedingTypeLabel(String? feedingType) {
@@ -298,4 +400,21 @@ class TimelineWidget extends ConsumerWidget {
       print('删除记录失败: $error');
     }
   }
+}
+
+sealed class _TimelineListItem {
+  const _TimelineListItem();
+}
+
+class _TimelineListItemHeader extends _TimelineListItem {
+  final DateTime dayKey;
+
+  const _TimelineListItemHeader(this.dayKey);
+}
+
+class _TimelineListItemRecord extends _TimelineListItem {
+  final FeedRecord record;
+  final int displayIndex;
+
+  const _TimelineListItemRecord({required this.record, required this.displayIndex});
 }
