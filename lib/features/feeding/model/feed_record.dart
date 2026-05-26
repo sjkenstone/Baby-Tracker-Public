@@ -26,18 +26,28 @@ class FeedRecord {
   @HiveField(4)
   final FeedSide feedSide;
 
+  @HiveField(5)
+  final String? feedingType;
+
+  @HiveField(6)
+  final String? notes;
+
   FeedRecord({
     required this.id,
     required this.startTime,
     required this.endTime,
     required this.duration,
     required this.feedSide,
+    required this.feedingType,
+    required this.notes,
   });
 
   factory FeedRecord.create({
     required DateTime startTime,
     required DateTime endTime,
     required FeedSide feedSide,
+    String? feedingType,
+    String? notes,
   }) {
     final duration = endTime.difference(startTime);
     return FeedRecord(
@@ -46,12 +56,16 @@ class FeedRecord {
       endTime: endTime,
       duration: duration,
       feedSide: feedSide,
+      feedingType: feedingType,
+      notes: notes,
     );
   }
 
   factory FeedRecord.createManual({
     required DateTime startTime,
     required DateTime endTime,
+    String? feedingType,
+    String? notes,
   }) {
     final duration = endTime.difference(startTime);
     return FeedRecord(
@@ -60,6 +74,8 @@ class FeedRecord {
       endTime: endTime,
       duration: duration,
       feedSide: FeedSide.left, // 手动补录使用默认值
+      feedingType: feedingType,
+      notes: notes,
     );
   }
 
@@ -95,6 +111,8 @@ class FeedRecord {
       'endTime': endTime.toIso8601String(),
       'duration': duration.inSeconds,
       'feedSide': feedSide.name,
+      'feedingType': feedingType,
+      'notes': notes,
     };
   }
 
@@ -115,6 +133,8 @@ class FeedRecord {
       endTime: DateTime.parse(map['endTime']),
       duration: Duration(seconds: map['duration']),
       feedSide: feedSide,
+      feedingType: map['feedingType'] as String?,
+      notes: map['notes'] as String?,
     );
   }
 }

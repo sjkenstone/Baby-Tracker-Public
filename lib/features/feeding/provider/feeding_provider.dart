@@ -202,6 +202,29 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
     }
   }
 
+  Future<void> stopFeedingWithMeta({
+    required String feedingType,
+    String? notes,
+  }) async {
+    final currentState = state;
+    if (currentState is! FeedingTimerStateFeeding) return;
+
+    final endTime = DateTime.now();
+    final record = FeedRecord.createManual(
+      startTime: currentState.startTime,
+      endTime: endTime,
+      feedingType: feedingType,
+      notes: (notes != null && notes.trim().isEmpty) ? null : notes?.trim(),
+    );
+
+    final repository = ref.read(feedingRepositoryProvider);
+    await repository.addRecord(record);
+
+    _timer?.cancel();
+    _timer = null;
+    state = FeedingTimerState.idle();
+  }
+
   void cancelFeeding() {
     _timer?.cancel();
     _timer = null;

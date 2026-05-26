@@ -22,13 +22,15 @@ class FeedRecordAdapter extends TypeAdapter<FeedRecord> {
       endTime: fields[2] as DateTime,
       duration: fields[3] as Duration,
       feedSide: fields.containsKey(4) ? fields[4] as FeedSide : FeedSide.left,
+      feedingType: fields.containsKey(5) ? fields[5] as String? : null,
+      notes: fields.containsKey(6) ? fields[6] as String? : null,
     );
   }
 
   @override
   void write(BinaryWriter writer, FeedRecord obj) {
     writer
-      ..writeByte(5)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -38,7 +40,11 @@ class FeedRecordAdapter extends TypeAdapter<FeedRecord> {
       ..writeByte(3)
       ..write(obj.duration)
       ..writeByte(4)
-      ..write(obj.feedSide);
+      ..write(obj.feedSide)
+      ..writeByte(5)
+      ..write(obj.feedingType)
+      ..writeByte(6)
+      ..write(obj.notes);
   }
 
   @override
