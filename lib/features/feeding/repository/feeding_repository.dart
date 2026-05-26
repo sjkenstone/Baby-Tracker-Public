@@ -69,6 +69,12 @@ class FeedingRepository {
     _notifyListeners();
   }
 
+  Future<void> updateRecord(FeedRecord record) async {
+    await _ensureInitialized();
+    await _box.put(record.id, record);
+    _notifyListeners();
+  }
+
   Future<void> clearAllRecords() async {
     await _ensureInitialized();
     await _box.clear();
