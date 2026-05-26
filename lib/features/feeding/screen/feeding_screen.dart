@@ -1026,6 +1026,10 @@ class _ManualAddBottomSheetState extends ConsumerState<_ManualAddBottomSheet> {
     super.dispose();
   }
 
+  DateTime get _computedEndTime {
+    return _selectedTime.add(Duration(minutes: _selectedDuration));
+  }
+
   Future<void> _selectTime() async {
     final TimeOfDay? picked = await showTimePicker(
       context: context,
@@ -1056,6 +1060,50 @@ class _ManualAddBottomSheetState extends ConsumerState<_ManualAddBottomSheet> {
         );
       });
     }
+  }
+
+  Future<void> _selectEndTime() async {
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_computedEndTime),
+      builder: (BuildContext context, Widget? child) {
+        return Theme(
+          data: ThemeData.dark().copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: Colors.blue,
+              onPrimary: Colors.white,
+              surface: Colors.grey,
+              onSurface: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked == null) return;
+
+    var endTime = DateTime(
+      _selectedTime.year,
+      _selectedTime.month,
+      _selectedTime.day,
+      picked.hour,
+      picked.minute,
+    );
+
+    if (endTime.isBefore(_selectedTime)) {
+      endTime = endTime.add(const Duration(days: 1));
+    }
+
+    final minutes = endTime.difference(_selectedTime).inMinutes;
+    if (minutes <= 0) {
+      _showError('结束时间必须晚于开始时间');
+      return;
+    }
+
+    setState(() {
+      _selectedDuration = minutes;
+    });
   }
 
   Future<void> _saveRecord() async {
@@ -1174,6 +1222,48 @@ class _ManualAddBottomSheetState extends ConsumerState<_ManualAddBottomSheet> {
                       const SizedBox(height: 4),
                       Text(
                         DateFormat('HH:mm').format(_selectedTime),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Icon(
+                    Icons.access_time,
+                    color: Colors.blue[300],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // 结束时间选择
+          GestureDetector(
+            onTap: _selectEndTime,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.grey[800],
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '结束时间',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        DateFormat('HH:mm').format(_computedEndTime),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 18,
