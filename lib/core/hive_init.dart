@@ -2,10 +2,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart' as path_provider;
 
 import '../features/feeding/model/feed_record.dart';
+import '../features/sleep/model/sleep_record.dart';
 import 'hive_adapters.dart';
 
 class HiveInit {
   static const String feedRecordsBox = 'feed_records';
+  static const String sleepRecordsBox = 'sleep_records';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -20,6 +22,10 @@ class HiveInit {
 
     if (!Hive.isAdapterRegistered(0)) {
       Hive.registerAdapter(FeedRecordAdapter());
+    }
+
+    if (!Hive.isAdapterRegistered(2)) {
+      Hive.registerAdapter(SleepRecordAdapter());
     }
     
     // 注意：这里不打开盒子，让Repository在需要时自己打开

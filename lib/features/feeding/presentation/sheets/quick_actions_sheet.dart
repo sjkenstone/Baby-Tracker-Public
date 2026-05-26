@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class QuickActionsSheet extends StatelessWidget {
   final VoidCallback onStartFeeding;
   final VoidCallback onManualAdd;
+  final VoidCallback onStartSleep;
 
   const QuickActionsSheet({
     super.key,
     required this.onStartFeeding,
     required this.onManualAdd,
+    required this.onStartSleep,
   });
 
   @override
@@ -42,6 +44,21 @@ class QuickActionsSheet extends StatelessWidget {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.bedtime_outlined, color: Colors.white),
+            title: const Text(
+              '开始睡眠',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              onStartSleep();
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.add, color: Colors.white),
             title: const Text(
               '补录记录',
@@ -62,4 +79,3 @@ class QuickActionsSheet extends StatelessWidget {
     );
   }
 }
-

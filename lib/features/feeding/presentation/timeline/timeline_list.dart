@@ -7,10 +7,14 @@ import 'timeline_record_card.dart';
 
 class TimelineList extends ConsumerWidget {
   final List<FeedRecord> records;
+  final bool shrinkWrap;
+  final ScrollPhysics? physics;
 
   const TimelineList({
     super.key,
     required this.records,
+    this.shrinkWrap = false,
+    this.physics,
   });
 
   @override
@@ -75,6 +79,8 @@ class TimelineList extends ConsumerWidget {
     }
 
     return ListView.builder(
+      shrinkWrap: shrinkWrap,
+      physics: physics,
       padding: const EdgeInsets.only(bottom: 20),
       itemCount: items.length,
       itemBuilder: (context, index) {
@@ -149,4 +155,3 @@ class _TimelineListItemRecord extends _TimelineListItem {
     required this.displayIndex,
   });
 }
-

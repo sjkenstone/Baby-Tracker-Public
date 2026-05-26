@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../provider/feeding_provider.dart';
+import '../../sleep/presentation/sheets/sleep_timer_bottom_sheet.dart';
+import '../../sleep/provider/sleep_provider.dart';
 import 'sheets/manual_add_bottom_sheet.dart';
 import 'sheets/quick_actions_sheet.dart';
 import 'sheets/stop_feeding_bottom_sheet.dart';
@@ -93,6 +95,7 @@ class _FeedingHomeScaffoldState extends ConsumerState<FeedingHomeScaffold> {
               _currentIndex = 1;
             });
           },
+          onStartSleep: () => _startSleepAndOpenSheet(this.context),
           onManualAdd: () => _showManualAddBottomSheet(this.context),
         );
       },
@@ -135,5 +138,31 @@ class _FeedingHomeScaffoldState extends ConsumerState<FeedingHomeScaffold> {
       timerNotifier.resumeAfterStopCanceled();
     });
   }
-}
 
+  void _startSleepAndOpenSheet(BuildContext context) {
+    final started = ref.read(sleepTimerProvider.notifier).startSleep();
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('喂奶进行中，无法开始睡眠'),
+          backgroundColor: Colors.red[900],
+        ),
+      );
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.grey[900],
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
+      ),
+      isScrollControlled: true,
+      builder: (context) {
+        return const SleepTimerBottomSheet();
+      },
+    );
+  }
+}
