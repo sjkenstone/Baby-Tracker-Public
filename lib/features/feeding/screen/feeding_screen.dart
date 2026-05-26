@@ -908,6 +908,9 @@ class _FeedingScreenState extends ConsumerState<FeedingScreen> {
   }
 
   void _showStopFeedingBottomSheet(BuildContext context, WidgetRef ref) {
+    final timerNotifier = ref.read(feedingTimerProvider.notifier);
+    timerNotifier.prepareStop();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.grey[900],
@@ -920,7 +923,9 @@ class _FeedingScreenState extends ConsumerState<FeedingScreen> {
       builder: (context) {
         return _StopFeedingBottomSheet(ref: ref);
       },
-    );
+    ).whenComplete(() {
+      timerNotifier.resumeAfterStopCanceled();
+    });
   }
 }
 

@@ -166,6 +166,7 @@ final sevenDayStatsProvider = Provider<List<DailyFeedingStat>>((ref) {
 class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
   Timer? _timer;
   Duration _elapsedTime = Duration.zero;
+  DateTime? _pendingEndTime;
 
   @override
   FeedingTimerState build() {
@@ -176,12 +177,39 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
     final startTime = DateTime.now();
     state = FeedingTimerState.feeding(startTime: startTime);
     _elapsedTime = Duration.zero;
+    _pendingEndTime = null;
     
     // 启动计时器，每秒更新一次
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateElapsedTime();
     });
+  }
+
+  void prepareStop() {
+    final currentState = state;
+    if (currentState is! FeedingTimerStateFeeding) return;
+    if (_pendingEndTime != null) return;
+
+    _pendingEndTime = DateTime.now();
+    _elapsedTime = _pendingEndTime!.difference(currentState.startTime);
+    _timer?.cancel();
+    _timer = null;
+    ref.notifyListeners();
+  }
+
+  void resumeAfterStopCanceled() {
+    final currentState = state;
+    if (currentState is! FeedingTimerStateFeeding) return;
+    if (_pendingEndTime == null) return;
+
+    _pendingEndTime = null;
+    _elapsedTime = DateTime.now().difference(currentState.startTime);
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _updateElapsedTime();
+    });
+    ref.notifyListeners();
   }
 
   void stopFeeding() async {
@@ -198,6 +226,7 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
 
       _timer?.cancel();
       _timer = null;
+      _pendingEndTime = null;
       state = FeedingTimerState.idle();
     }
   }
@@ -209,7 +238,7 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
     final currentState = state;
     if (currentState is! FeedingTimerStateFeeding) return;
 
-    final endTime = DateTime.now();
+    final endTime = _pendingEndTime ?? DateTime.now();
     final record = FeedRecord.createManual(
       startTime: currentState.startTime,
       endTime: endTime,
@@ -222,12 +251,14 @@ class FeedingTimerNotifier extends Notifier<FeedingTimerState> {
 
     _timer?.cancel();
     _timer = null;
+    _pendingEndTime = null;
     state = FeedingTimerState.idle();
   }
 
   void cancelFeeding() {
     _timer?.cancel();
     _timer = null;
+    _pendingEndTime = null;
     state = FeedingTimerState.idle();
   }
 
