@@ -120,6 +120,69 @@ final todayStatsProvider = Provider<Map<String, dynamic>>((ref) {
   };
 });
 
+class FeedingIntervalInsight {
+  final Duration? latestInterval;
+  final Duration? todayAverageInterval;
+
+  const FeedingIntervalInsight({
+    required this.latestInterval,
+    required this.todayAverageInterval,
+  });
+}
+
+final feedingIntervalInsightProvider = Provider<FeedingIntervalInsight>((ref) {
+  final records = ref.watch(feedRecordsProvider).value ?? [];
+  if (records.isEmpty) {
+    return const FeedingIntervalInsight(
+      latestInterval: null,
+      todayAverageInterval: null,
+    );
+  }
+
+  final sortedAll = [...records]..sort((a, b) => a.startTime.compareTo(b.startTime));
+
+  Duration? latestInterval;
+  if (sortedAll.length >= 2) {
+    final last = sortedAll[sortedAll.length - 1];
+    final prev = sortedAll[sortedAll.length - 2];
+    final diff = last.startTime.difference(prev.endTime);
+    if (!diff.isNegative) {
+      latestInterval = diff;
+    }
+  }
+
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final tomorrow = today.add(const Duration(days: 1));
+
+  final todayRecords = sortedAll.where((record) {
+    final start = record.startTime;
+    return (start.isAtSameMomentAs(today) || start.isAfter(today)) && start.isBefore(tomorrow);
+  }).toList(growable: false);
+
+  Duration? todayAvg;
+  if (todayRecords.length >= 2) {
+    var sumSeconds = 0;
+    var count = 0;
+    for (var i = 1; i < todayRecords.length; i += 1) {
+      final current = todayRecords[i];
+      final previous = todayRecords[i - 1];
+      final interval = current.startTime.difference(previous.endTime);
+      if (interval.isNegative) continue;
+      sumSeconds += interval.inSeconds;
+      count += 1;
+    }
+    if (count > 0) {
+      todayAvg = Duration(seconds: sumSeconds ~/ count);
+    }
+  }
+
+  return FeedingIntervalInsight(
+    latestInterval: latestInterval,
+    todayAverageInterval: todayAvg,
+  );
+});
+
 class DailyFeedingStat {
   final DateTime day;
   final int count;

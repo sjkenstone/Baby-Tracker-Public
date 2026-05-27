@@ -27,6 +27,13 @@ class DashboardTab extends ConsumerWidget {
           const SizedBox(height: 16),
           Consumer(
             builder: (context, ref, child) {
+              final insight = ref.watch(feedingIntervalInsightProvider);
+              return _buildIntervalInsightCard(insight);
+            },
+          ),
+          const SizedBox(height: 16),
+          Consumer(
+            builder: (context, ref, child) {
               final stats = ref.watch(sevenDayStatsProvider);
               return _buildSevenDayTrendCard(stats);
             },
@@ -113,6 +120,84 @@ class DashboardTab extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildIntervalInsightCard(FeedingIntervalInsight insight) {
+    return Card(
+      color: Colors.grey[900],
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: Colors.grey[850]!, width: 1),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '喂奶间隔',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 10),
+            _buildIntervalRow(
+              title: '最近间隔',
+              value: _formatInterval(insight.latestInterval),
+            ),
+            const SizedBox(height: 8),
+            _buildIntervalRow(
+              title: '今日平均间隔',
+              value: _formatInterval(insight.todayAverageInterval),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIntervalRow({required String title, required String value}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatInterval(Duration? duration) {
+    if (duration == null) return '—';
+    if (duration.isNegative) return '—';
+    if (duration.inMinutes < 1) return '<1m';
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes % 60;
+    if (hours <= 0) return '${duration.inMinutes}m';
+    if (minutes == 0) return '${hours}h';
+    return '${hours}h ${minutes}m';
   }
 
   Widget _buildLastFeedingCard(AsyncValue<FeedRecord?> lastRecord) {
@@ -562,4 +647,3 @@ class DashboardTab extends ConsumerWidget {
     );
   }
 }
-
