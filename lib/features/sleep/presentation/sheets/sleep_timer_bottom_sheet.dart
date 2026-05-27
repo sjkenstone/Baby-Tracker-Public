@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../provider/sleep_provider.dart';
 
@@ -88,6 +89,7 @@ class SleepTimerBottomSheet extends ConsumerWidget {
                 child: TextButton(
                   onPressed: state is SleepTimerStateSleeping
                       ? () async {
+                          HapticFeedback.mediumImpact();
                           await ref.read(sleepTimerProvider.notifier).stopSleep();
                           if (context.mounted) Navigator.of(context).pop();
                         }
@@ -117,4 +119,3 @@ class SleepTimerBottomSheet extends ConsumerWidget {
     );
   }
 }
-

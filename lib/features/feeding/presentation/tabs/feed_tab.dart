@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../provider/feeding_provider.dart';
 import '../../../sleep/provider/sleep_provider.dart';
@@ -232,8 +233,10 @@ class _MainButton extends ConsumerWidget {
           child: GestureDetector(
             onTap: () {
               if (timerState is FeedingTimerStateIdle) {
+                HapticFeedback.lightImpact();
                 ref.read(feedingTimerProvider.notifier).startFeeding();
               } else if (timerState is FeedingTimerStateFeeding) {
+                HapticFeedback.mediumImpact();
                 onStopFeeding();
               }
             },

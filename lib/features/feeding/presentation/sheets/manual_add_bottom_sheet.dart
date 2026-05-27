@@ -144,6 +144,14 @@ class _ManualAddBottomSheetState extends ConsumerState<ManualAddBottomSheet> {
       await repository.addRecord(record);
 
       if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('已保存记录'),
+            backgroundColor: Colors.grey[850],
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
         Navigator.of(context).pop();
       }
     } catch (error) {
@@ -483,4 +491,3 @@ class _ManualAddBottomSheetState extends ConsumerState<ManualAddBottomSheet> {
     );
   }
 }
-

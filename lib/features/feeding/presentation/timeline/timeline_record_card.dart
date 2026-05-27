@@ -256,7 +256,7 @@ class TimelineRecordCard extends ConsumerWidget {
             TextButton(
               onPressed: () async {
                 Navigator.of(context).pop();
-                await _deleteRecord(ref, record);
+                await _deleteRecordWithUndo(context, ref, record);
               },
               style: TextButton.styleFrom(
                 backgroundColor: Colors.red[900],
@@ -277,13 +277,31 @@ class TimelineRecordCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _deleteRecord(WidgetRef ref, FeedRecord record) async {
+  Future<void> _deleteRecordWithUndo(
+    BuildContext context,
+    WidgetRef ref,
+    FeedRecord record,
+  ) async {
     try {
       final repository = ref.read(feedingRepositoryProvider);
       await repository.deleteRecord(record.id);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('已删除记录'),
+          backgroundColor: Colors.grey[850],
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: '撤销',
+            textColor: Colors.blue[300],
+            onPressed: () async {
+              await repository.addRecord(record);
+            },
+          ),
+        ),
+      );
     } catch (error) {
       print('删除记录失败: $error');
     }
   }
 }
-

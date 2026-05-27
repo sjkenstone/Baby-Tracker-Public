@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../provider/feeding_provider.dart';
 import '../../sleep/presentation/sheets/sleep_timer_bottom_sheet.dart';
@@ -140,6 +141,7 @@ class _FeedingHomeScaffoldState extends ConsumerState<FeedingHomeScaffold> {
   }
 
   void _startSleepAndOpenSheet(BuildContext context) {
+    HapticFeedback.lightImpact();
     final started = ref.read(sleepTimerProvider.notifier).startSleep();
     if (!started) {
       ScaffoldMessenger.of(context).showSnackBar(
