@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../provider/feeding_provider.dart';
+import '../../../sleep/provider/sleep_provider.dart';
 import '../widgets/tab_header.dart';
 
 class FeedTab extends ConsumerWidget {
@@ -56,16 +57,141 @@ class FeedTab extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
-          if (isActive)
+          if (isActive) ...[
+            const _QuickStatusStrip(),
+            const SizedBox(height: 14),
             Consumer(
               builder: (context, ref, child) {
                 final timerState = ref.watch(feedingTimerProvider);
                 return _MainButton(timerState: timerState, onStopFeeding: onStopFeeding);
               },
             ),
+          ],
           const Spacer(),
         ],
       ),
+    );
+  }
+}
+
+class _QuickStatusStrip extends ConsumerWidget {
+  const _QuickStatusStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final feedingState = ref.watch(feedingTimerProvider);
+    final lastRecordAsync = ref.watch(lastFeedRecordProvider);
+    final now = ref.watch(reminderNowProvider).value ?? DateTime.now();
+    final sleepState = ref.watch(sleepTimerProvider);
+    final sleepElapsed = ref.watch(sleepTimerProvider.notifier).elapsedTime;
+
+    final lastFeedText = lastRecordAsync.when(
+      data: (record) {
+        if (record == null) return '暂无记录';
+        final diff = now.difference(record.endTime);
+        return _formatAgo(diff);
+      },
+      loading: () => '加载中…',
+      error: (e, s) => '—',
+    );
+
+    final sleepText = sleepState is SleepTimerStateSleeping
+        ? '已睡眠 ${_formatDurationShort(sleepElapsed)}'
+        : '暂无睡眠';
+
+    final feedingText = feedingState is FeedingTimerStateFeeding ? '喂奶进行中' : '暂无喂奶';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.grey[900],
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey[850]!, width: 1),
+      ),
+      child: Column(
+        children: [
+          _StatusRow(
+            title: '🍼 上次喂奶',
+            value: lastFeedText,
+            valueColor: Colors.white,
+          ),
+          const SizedBox(height: 8),
+          _StatusRow(
+            title: '😴 睡眠状态',
+            value: sleepText,
+            valueColor: sleepState is SleepTimerStateSleeping ? Colors.indigo[200]! : Colors.white70,
+          ),
+          const SizedBox(height: 8),
+          _StatusRow(
+            title: '🍼 喂奶状态',
+            value: feedingText,
+            valueColor: feedingState is FeedingTimerStateFeeding ? Colors.red[300]! : Colors.white70,
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatAgo(Duration diff) {
+    if (diff.isNegative) return '刚刚';
+    if (diff.inSeconds < 60) return '刚刚';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}分钟前';
+    if (diff.inHours < 24) return '${diff.inHours}小时前';
+    return '${diff.inDays}天前';
+  }
+
+  String _formatDurationShort(Duration duration) {
+    final totalMinutes = duration.inMinutes;
+    if (totalMinutes < 1) return '刚开始';
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours > 0) {
+      if (minutes > 0) return '${hours}h ${minutes}m';
+      return '${hours}h';
+    }
+    return '${minutes}分钟';
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  final String title;
+  final String value;
+  final Color valueColor;
+
+  const _StatusRow({
+    required this.title,
+    required this.value,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: valueColor,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -173,4 +299,3 @@ class _MainButton extends ConsumerWidget {
     );
   }
 }
-
